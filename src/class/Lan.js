@@ -38,7 +38,13 @@ class Lan {
         date.setHours(hour, minute, 0, 0);
         
         return Math.floor(date.getTime() / 1000);
-    }    
+    }
+    
+    #getEstimatedEnd() {
+        if (this.endedAt !== null) return this.endedAt;
+
+        return this.#dateFormater(dayjs(this.startedAt * 1000).add(Lan.DEFAULT_DAYS - 1, "day").toDate());
+    }
 
     end(addDays = 0) {
         this.endedAt = Math.floor(Date.now() / 1000) + (addDays * 24 * 60 * 60) 
@@ -49,8 +55,7 @@ class Lan {
         const description = `On se donne rendez-vous pour la ${this.name} !\n\nAdresse : ${address}`;
         
         const startDate = dayjs(this.startedAt * 1000).format('YYYYMMDDTHHmmss');
-        const estimatedDate = this.endedAt ?? Math.floor(Date.now() / 1000) + (Lan.DEFAULT_DAYS * 24 * 60 * 60);
-        const endDate = dayjs(estimatedDate * 1000).format('YYYYMMDDTHHmmss');
+        const endDate = dayjs(this.#getEstimatedEnd() * 1000).format('YYYYMMDDTHHmmss');
 
         return formatUrl('https://www.google.com/calendar/render', {
             action: 'TEMPLATE',
