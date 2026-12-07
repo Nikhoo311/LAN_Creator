@@ -205,6 +205,29 @@ class Lan {
     }
 
     /**
+     * Generate the meals (lunch and dinner) of the LAN, from its start to its estimated end
+     * @returns {Array<{ date: string, period: "midi"|"soir", enabled: boolean }>}
+     */
+    getMeals() {
+        const start = dayjs(this.startedAt * 1000);
+        const end = dayjs(this.#getEstimatedEnd() * 1000);
+
+        const meals = [];
+
+        for (let day = start.startOf("day"); !day.isAfter(end, "day"); day = day.add(1, "day")) {
+            const date = day.format("YYYY-MM-DD");
+            const isFirstDay = day.isSame(start, "day");
+
+            if (!isFirstDay || start.hour() < 12) {
+                meals.push({ date, period: "midi", enabled: true });
+            }
+            meals.push({ date, period: "soir", enabled: true });
+        }
+
+        return meals;
+    }
+
+    /**
      * Generate participants list in an image
      * @param {Guild} guild - guild Discord
      * @param {number} size - width/height avatar (64 recommended)

@@ -5,6 +5,7 @@ const { getGuildConfig } = require("../../../functions/utils/guildCache");
 const { decrypt } = require("../../../functions/utils/crypt");
 const logger = require("../../../functions/utils/Logger");
 const { readFileSync } = require("fs");
+const LanMenu = require("../../../class/LanMenu");
 
 function parseRecapContainer(recapContainer) {
     const result = {
@@ -154,6 +155,7 @@ module.exports = {
             
             const lan = new Lan(lanName, channelsArray, config, data.participants, null, startedSec, endedSec, interaction.guildId);
             await lan.create();
+            LanMenu.createForLan(lan)
 
             const logistiqueEmbed = new EmbedBuilder()
                 .setColor(color.red)

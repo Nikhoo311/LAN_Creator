@@ -4,6 +4,8 @@ const LanModel = require("../schemas/lan");
 const ConfigModel = require("../schemas/config");
 const GuildSettingsModel = require("../schemas/guildSettings");
 const { configId } = require("../functions/utils/guildCache");
+const lanMenu = require("../schemas/lanMenu");
+const LanMenu = require("../class/LanMenu");
 
 module.exports = {
     name: "clientReady",
@@ -39,6 +41,11 @@ module.exports = {
             const guildSettings = await GuildSettingsModel.find();
             for (const gs of guildSettings) {
                 client.guildChosenConfig.set(gs.guildId, gs.chosenConfigName || "");
+            }
+
+            const lanMenus = await lanMenu.find();
+            for (const menu of lanMenus) {
+                client.lansMenus.set(menu.lanId.toString(), new LanMenu(menu.lanId, menu.meals, menu.theme.toLowerCase(), menu.id));
             }
 
             setInterval(() => {
