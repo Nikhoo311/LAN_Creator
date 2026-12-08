@@ -3,17 +3,8 @@ const { isValidTheme } = require("../functions/utils/menuThemes");
 const { getTheme } = require("../functions/utils/menuThemes");
 
 /**
- * @typedef {Object} Ingredient
- * @property {string} name - Ingredient name
- * @property {number} quantity - Quantity for ONE person
- * @property {string} unit - Unit of the quantity (g, ml, pièce...)
- * @property {string} aisle - Store aisle (used to group the shopping list)
- */
-
-/**
  * @typedef {Object} Recipe
  * @property {string} name - Dish name
- * @property {Array<Ingredient>} ingredients - Ingredients for one person
  */
 
 /**
@@ -46,6 +37,7 @@ class LanMenu {
         this.lanId = lanId;
         this.meals = meals;
         this.theme = theme;
+        this.infoMessageId = null;
     }
 
     /**
@@ -58,18 +50,6 @@ class LanMenu {
         const { meals } = doc.toObject();
 
         return new LanMenu(lan.id, meals, doc._id.toString());
-    }
-
-    /**
-     * Get the menu of a LAN
-     * @param {string} lanId - Id of the LAN
-     * @returns {Promise<LanMenu|null>} The menu, or null if the LAN has none
-     */
-    static async fromLanId(lanId) {
-        const doc = await LanMenu.model.findOne({ lanId });
-        if (!doc) return null;
-
-        return new LanMenu(lanId, doc.toObject().meals, doc._id.toString());
     }
 
     /**

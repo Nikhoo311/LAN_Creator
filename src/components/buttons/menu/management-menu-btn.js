@@ -1,4 +1,4 @@
-const { TextDisplayBuilder, AttachmentBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, ContainerBuilder, SeparatorBuilder, SeparatorSpacingSize, MessageFlags, ButtonStyle, ButtonBuilder, ActionRowBuilder, StringSelectMenuBuilder, StringSelectMenuOptionBuilder } = require("discord.js");
+const { TextDisplayBuilder, AttachmentBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, ContainerBuilder, SeparatorBuilder, SeparatorSpacingSize, MessageFlags, ButtonStyle, ButtonBuilder, ActionRowBuilder, StringSelectMenuBuilder, StringSelectMenuOptionBuilder, SectionBuilder } = require("discord.js");
 const { getLanForGuild } = require("../../../functions/utils/guildCache");
 const { generateMenuImages } = require("../../../functions/utils/generateImageMenu");
 const { getThemeChoices } = require("../../../functions/utils/menuThemes");
@@ -46,10 +46,18 @@ module.exports = {
         const images = generateMenuImages(menu.meals, { title: `Menu`, theme: menu.theme });
         const files = images.map((image) => new AttachmentBuilder(image.buffer, { name: image.name }));
 
+        const textDisplayGestion = new TextDisplayBuilder({ content: `## 🍽️ Gestion du menu pour ${lan.name}\n\nCe panneau est là pour gérer le menu pour la LAN. Notamment voir les suggestions de repas, gérer les repas, créer / modifier des plats, voir le catalogue de plats et bien plus encore...\n\n-# ${getMenuSummary(menu)}` });
+
+        const sendMenuButton = new ButtonBuilder()
+            .setCustomId("send-menu-btn")
+            .setEmoji("📩")
+            .setLabel("Envoyer")
+            .setStyle(ButtonStyle.Success)
+
+        const sendSection = new SectionBuilder().addTextDisplayComponents(textDisplayGestion).setButtonAccessory(sendMenuButton);
+
         const container = new ContainerBuilder()
-            .addTextDisplayComponents(new TextDisplayBuilder({
-                content: `## 🍽️ Gestion du menu pour ${lan.name}\n\nCe panneau est là pour gérer le menu pour la LAN. Notamment voir les suggestions de repas, gérer les repas, créer / modifier des plats, voir le catalogue de plats et bien plus encore...\n\n-# ${getMenuSummary(menu)}`
-            }));
+            .addSectionComponents(sendSection);
 
         // The menu image(s), one gallery item per image
         if (images.length) {

@@ -6,6 +6,8 @@ const GuildSettingsModel = require("../schemas/guildSettings");
 const { configId } = require("../functions/utils/guildCache");
 const lanMenu = require("../schemas/lanMenu");
 const LanMenu = require("../class/LanMenu");
+const catalog = require("../schemas/catalog");
+const Catalog = require("../class/Catalog");
 
 module.exports = {
     name: "clientReady",
@@ -46,6 +48,11 @@ module.exports = {
             const lanMenus = await lanMenu.find();
             for (const menu of lanMenus) {
                 client.lansMenus.set(menu.lanId.toString(), new LanMenu(menu.lanId, menu.meals, menu.theme.toLowerCase(), menu.id));
+            }
+
+            const catalogs = await catalog.find();
+            for (const catalog of catalogs) {
+                client.catalogs.set(catalog.guildId, new Catalog(catalog.guildId, catalog.recipes, catalog.id));
             }
 
             setInterval(() => {
