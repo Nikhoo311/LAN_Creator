@@ -1,5 +1,5 @@
 const { SlashCommandBuilder, ButtonBuilder, ButtonStyle, ActionRowBuilder, MessageFlags, escapeMarkdown } = require("discord.js");
-const { createSuggestButton } = require("../../functions/utils/catalogView");
+const { createSuggestButton } = require("../../views/catalogView");
 
 module.exports = {
     name: "catalog",

@@ -1,5 +1,5 @@
 const { ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, StringSelectMenuOptionBuilder, escapeMarkdown } = require("discord.js");
-const Catalog = require("../../class/Catalog");
+const Catalog = require("../class/Catalog");
 
 function createSuggestButton() {
     return new ButtonBuilder()

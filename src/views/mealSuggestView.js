@@ -1,6 +1,4 @@
-const { ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, RESTJSONErrorCodes, escapeMarkdown } = require("discord.js");
-const { getLanForGuild } = require("./guildCache");
-const { buildMenuPanel } = require("./menuPanelView");
+const { ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, escapeMarkdown } = require("discord.js");
 
 const SUGGESTIONS_PER_PAGE = 5; // a message holds 40 components at most
 
@@ -12,19 +10,9 @@ function mealLabel({ date, period }) {
 }
 
 /**
- * LAN and menu managed in the thread of an interaction
- * @returns {{ lan: import("../../class/Lan").Lan, menu: import("../../class/LanMenu") }|null}
- */
-function getManagedMenu(interaction, client) {
-    const lan = getLanForGuild(client, interaction.channel?.parent?.topic, interaction.guildId);
-    const menu = lan && client.lansMenus.get(lan.id);
-    return menu ? { lan, menu } : null;
-}
-
-/**
  * Build the message listing the suggestions of a menu, with the buttons to accept or delete each of them
- * @param {import("../../class/Lan").Lan} lan
- * @param {import("../../class/LanMenu")} menu - Menu of the LAN
+ * @param {import("../class/Lan").Lan} lan
+ * @param {import("../class/LanMenu")} menu - Menu of the LAN
  * @param {string} panelId - Id of the management panel message, whose image is updated when the chosen dishes change
  * @param {number} page - Wanted page (1-indexed), brought back to the closest existing one
  */
@@ -94,13 +82,4 @@ function parseTarget(customId, name) {
     return { panelId, page: Number(page), key };
 }
 
-// Redraw the management panel (nothing to do if its message was deleted)
-async function refreshMenuPanel(channel, panelId, lan, menu) {
-    try {
-        await channel.messages.edit(panelId, { ...buildMenuPanel(lan, menu), attachments: [], flags: [MessageFlags.IsComponentsV2] });
-    } catch (error) {
-        if (error.code !== RESTJSONErrorCodes.UnknownMessage) throw error;
-    }
-}
-
-module.exports = { getManagedMenu, buildSuggestionsMessage, parseTarget, refreshMenuPanel };
+module.exports = { buildSuggestionsMessage, parseTarget };

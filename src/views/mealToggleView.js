@@ -40,8 +40,8 @@ function buildDayRow(meals, date, panelId, page) {
 
 /**
  * Build the message used to enable or disable the meals of a menu, day by day (past days are hidden)
- * @param {import("../../class/Lan").Lan} lan
- * @param {import("../../class/LanMenu")} menu - Menu of the LAN
+ * @param {import("../class/Lan").Lan} lan
+ * @param {import("../class/LanMenu")} menu - Menu of the LAN
  * @param {string} panelId - Id of the management panel message, whose image is updated when a meal changes
  * @param {number} page - Wanted page (1-indexed), brought back to the closest existing one
  */

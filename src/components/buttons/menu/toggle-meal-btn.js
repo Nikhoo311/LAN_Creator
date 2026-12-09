@@ -1,6 +1,6 @@
 const { MessageFlags } = require("discord.js");
-const { getManagedMenu } = require("../../../functions/utils/mealSuggestView");
-const { buildTogglesMessage } = require("../../../functions/utils/mealToggleView");
+const { getManagedMenu } = require("../../../functions/utils/guildCache");
+const { buildTogglesMessage } = require("../../../views/mealToggleView");
 
 module.exports = {
     data: {

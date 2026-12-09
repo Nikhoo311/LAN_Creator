@@ -1,6 +1,6 @@
-const { TextDisplayBuilder, AttachmentBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, ContainerBuilder, SeparatorBuilder, SeparatorSpacingSize, ButtonStyle, ButtonBuilder, ActionRowBuilder, StringSelectMenuBuilder, StringSelectMenuOptionBuilder, SectionBuilder } = require("discord.js");
-const { generateMenuImages } = require("./generateImageMenu");
-const { DEFAULT_THEME, getThemeChoices } = require("./menuThemes");
+const { TextDisplayBuilder, AttachmentBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, ContainerBuilder, SeparatorBuilder, SeparatorSpacingSize, ButtonStyle, ButtonBuilder, ActionRowBuilder, StringSelectMenuBuilder, StringSelectMenuOptionBuilder, SectionBuilder, MessageFlags, RESTJSONErrorCodes } = require("discord.js");
+const { generateMenuImages } = require("../functions/utils/generateImageMenu");
+const { DEFAULT_THEME, getThemeChoices } = require("../functions/utils/menuThemes");
 
 const EMOJIS = {
     choose: "🍽️",
@@ -21,8 +21,8 @@ function createButton(customId, label, emoji, style = ButtonStyle.Secondary) {
 
 /**
  * Build the panel used by the organizers to manage the menu of a LAN
- * @param {import("../../class/Lan").Lan} lan
- * @param {import("../../class/LanMenu")} menu - Menu of the LAN
+ * @param {import("../class/Lan").Lan} lan
+ * @param {import("../class/LanMenu")} menu - Menu of the LAN
  * @returns {{ components: Array<ContainerBuilder>, files: Array<AttachmentBuilder> }}
  */
 function buildMenuPanel(lan, menu) {
@@ -88,4 +88,13 @@ function buildMenuPanel(lan, menu) {
     return { components: [container], files };
 }
 
-module.exports = { buildMenuPanel };
+// Redraw the management panel (nothing to do if its message was deleted)
+async function refreshMenuPanel(channel, panelId, lan, menu) {
+    try {
+        await channel.messages.edit(panelId, { ...buildMenuPanel(lan, menu), attachments: [], flags: [MessageFlags.IsComponentsV2] });
+    } catch (error) {
+        if (error.code !== RESTJSONErrorCodes.UnknownMessage) throw error;
+    }
+}
+
+module.exports = { buildMenuPanel, refreshMenuPanel };

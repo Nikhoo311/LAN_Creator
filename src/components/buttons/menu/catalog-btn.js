@@ -1,6 +1,6 @@
 const { MessageFlags } = require("discord.js");
 const { getLanByInfoChannel } = require("../../../functions/utils/guildCache");
-const { buildCatalogContainer } = require("../../../functions/utils/catalogView");
+const { buildCatalogContainer } = require("../../../views/catalogView");
 
 module.exports = {
     data: {
