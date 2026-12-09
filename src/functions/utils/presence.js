@@ -61,10 +61,13 @@ function getPresenceLines(lans, now = new Date()) {
     for (const { lan, progress } of live) {
         const days = progress.totalDays ? `jour ${progress.day}/${progress.totalDays}` : `jour ${progress.day}`;
         info.push(`🎮 ${lan.name} · ${days}`);
-        if (lan.participants.length) info.push(`👥 ${plural(lan.participants.length, "joueur")} en pleine LAN`);
     }
 
     if (live.length) {
+        // One total for all the LANs in progress (a player in two LANs is counted once)
+        const players = new Set(live.flatMap(({ lan }) => lan.participants)).size;
+        if (players) info.push(`👥 ${plural(players, "joueur")} en pleine LAN`);
+
         const hour = now.getHours();
         fun.push(...LINES.live, ...(hour < 6 ? LINES.night : []));
     }
@@ -72,10 +75,15 @@ function getPresenceLines(lans, now = new Date()) {
     // Next LAN
     if (upcoming.length) {
         const { lan, progress } = upcoming[0];
-        info.push(`⏳ ${lan.name} ${whenLabel(progress.daysBefore)}`);
-        info.push(lan.participants.length
-            ? `👥 ${plural(lan.participants.length, "inscrit")} pour ${lan.name}`
-            : `👀 Personne d'inscrit pour ${lan.name}… pour l'instant`);
+        const sameDay = upcoming.filter((next) => next.progress.daysBefore === progress.daysBefore);
+
+        // Several LANs start the same day: only the number of LANs is shown (see below)
+        if (sameDay.length === 1) {
+            info.push(`⏳ ${lan.name} ${whenLabel(progress.daysBefore)}`);
+            info.push(lan.participants.length
+                ? `👥 ${plural(lan.participants.length, "inscrit")} pour ${lan.name}`
+                : `👀 Personne d'inscrit pour ${lan.name}… pour l'instant`);
+        }
 
         if (!live.length && progress.daysBefore === 1) fun.push(...LINES.dayBefore);
     }
