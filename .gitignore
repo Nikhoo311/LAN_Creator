@@ -1,5 +1,6 @@
 config/*.json
 !config/*.example.json
+!config/menuThemes.json
 node_modules/
 img/
 pdf/
