@@ -8,6 +8,7 @@ const lanMenu = require("../schemas/lanMenu");
 const LanMenu = require("../class/LanMenu");
 const catalog = require("../schemas/catalog");
 const Catalog = require("../class/Catalog");
+const { startPresence } = require("../functions/utils/presence");
 
 module.exports = {
     name: "clientReady",
@@ -91,6 +92,7 @@ module.exports = {
         } catch (error) {
             logger.error(error)
         }
+        startPresence(client);
         logger.clientStart(`${client.user.tag} est en ligne !`)
         
     }

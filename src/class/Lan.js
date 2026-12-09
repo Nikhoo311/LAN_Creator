@@ -108,6 +108,31 @@ class Lan {
     }
 
     /**
+     * Where the LAN stands in time
+     * @param {Date} now - Current date
+     * @returns {{ status: "upcoming", daysBefore: number } | { status: "live", day: number, totalDays: number|null } | { status: "over" }}
+     * `totalDays` is null when the LAN has no end date
+     */
+    getProgress(now = new Date()) {
+        const start = dayjs(this.startedAt * 1000);
+        const today = dayjs(now).startOf("day");
+
+        if (now < start.toDate()) {
+            return { status: "upcoming", daysBefore: start.startOf("day").diff(today, "day") };
+        }
+
+        if (this.endedAt !== null && now >= new Date(this.endedAt * 1000)) {
+            return { status: "over" };
+        }
+
+        const totalDays = this.endedAt !== null
+            ? dayjs(this.endedAt * 1000).startOf("day").diff(start.startOf("day"), "day") + 1
+            : null;
+
+        return { status: "live", day: today.diff(start.startOf("day"), "day") + 1, totalDays };
+    }
+
+    /**
      * Add a participant to a LAN
      * @param {string} discordId The discord ID of the participant of the current lan
      */
