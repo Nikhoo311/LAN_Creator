@@ -4,6 +4,7 @@ const LanModel = require("../schemas/lan");
 const ConfigModel = require("../schemas/config");
 const GuildSettingsModel = require("../schemas/guildSettings");
 const { configId } = require("../functions/utils/guildCache");
+const { startPresence } = require("../functions/utils/presence");
 
 module.exports = {
     name: "clientReady",
@@ -76,6 +77,7 @@ module.exports = {
         } catch (error) {
             logger.error(error)
         }
+        startPresence(client);
         logger.clientStart(`${client.user.tag} est en ligne !`)
         
     }
