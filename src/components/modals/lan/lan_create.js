@@ -151,7 +151,7 @@ module.exports = {
 
             const lan = new Lan(nameLAN, channelsArray, config, [], null, null, null, interaction.guildId)
             await lan.create();
-            LanMenu.createForLan(lan)
+            client.lansMenus.set(lan.id, await LanMenu.createForLan(lan));
 
             console.log("=========");
             logger.event(`Nouvelle LAN : ${nameLAN} (${lan.id}) /// Serveur : ${interaction.guild.name} (${interaction.guildId})`);

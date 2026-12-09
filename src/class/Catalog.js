@@ -38,8 +38,8 @@ class Catalog {
      * @param {string} guildId - Id of the guild
      * @returns {Promise<Catalog>}
      */
-    static async create(guildId, name) {
-        const doc = await Catalog.model.create({ guildId, name, recipes: [] });
+    static async create(guildId) {
+        const doc = await Catalog.model.create({ guildId, recipes: [] });
         return new Catalog(guildId, [], doc._id.toString());
     }
 

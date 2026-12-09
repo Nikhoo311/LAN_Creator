@@ -155,7 +155,7 @@ module.exports = {
             
             const lan = new Lan(lanName, channelsArray, config, data.participants, null, startedSec, endedSec, interaction.guildId);
             await lan.create();
-            LanMenu.createForLan(lan)
+            client.lansMenus.set(lan.id, await LanMenu.createForLan(lan));
 
             const logistiqueEmbed = new EmbedBuilder()
                 .setColor(color.red)

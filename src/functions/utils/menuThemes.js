@@ -22,9 +22,9 @@ function isValidTheme(key) {
     return Object.hasOwn(getThemes(), key);
 }
 
-// Themes as { value, label }, ready to build a select menu
+// Themes as { value, label, emoji }, ready to build a select menu
 function getThemeChoices() {
-    return Object.entries(getThemes()).map(([value, theme]) => ({ value, label: theme.label }));
+    return Object.entries(getThemes()).map(([value, theme]) => ({ value, label: theme.label, emoji: theme.emoji }));
 }
 
 module.exports = { DEFAULT_THEME, getThemes, getTheme, isValidTheme, getThemeChoices };

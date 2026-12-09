@@ -47,7 +47,7 @@ module.exports = {
 
             const lanMenus = await lanMenu.find();
             for (const menu of lanMenus) {
-                client.lansMenus.set(menu.lanId.toString(), new LanMenu(menu.lanId, menu.meals, menu.theme.toLowerCase(), menu.id));
+                client.lansMenus.set(menu.lanId.toString(), new LanMenu(menu.lanId, menu.meals, menu.theme.toLowerCase(), menu.id, menu.infoMessageId));
             }
 
             const catalogs = await catalog.find();
@@ -79,11 +79,12 @@ module.exports = {
                         const photos = channels.find((ch) => ch.name.toLowerCase() == "photos");
                         if (photos?.channelId) {
                             const photosCh = client.channels.cache.get(photos.channelId);
-                            await photosCh.permissionOverwrites.edit(photosCh.guild.roles.everyone, { SendMessages: false }).catch(() => {});
+                            await photosCh?.permissionOverwrites.edit(photosCh.guild.roles.everyone, { SendMessages: false }).catch(() => {});
                         }
 
                         client.lans.delete(lan.id)
-                        await LanModel.findByIdAndDelete(lan.id);
+                        client.lansMenus.delete(lan.id);
+                        await Lan.deleteById(lan.id);
                     }
                 });
             }, 60 * 100);

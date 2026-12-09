@@ -1,3 +1,4 @@
+const { createHash } = require("crypto");
 const lanMenuModel = require("../schemas/lanMenu");
 const { isValidTheme } = require("../functions/utils/menuThemes");
 const { getTheme } = require("../functions/utils/menuThemes");
@@ -9,7 +10,6 @@ const { getTheme } = require("../functions/utils/menuThemes");
 
 /**
  * @typedef {Object} Suggestion
- * @property {string} _id - Suggestion id
  * @property {string} userId - Discord id of the player who suggested the dish
  * @property {Recipe} recipe - Suggested dish (copy)
  */
@@ -19,7 +19,7 @@ const { getTheme } = require("../functions/utils/menuThemes");
  * @property {string} date - Day of the meal, format "YYYY-MM-DD"
  * @property {"midi"|"soir"} period - Lunch or dinner
  * @property {boolean} enabled - False if the organizer disabled this meal
- * @property {Recipe|null} selected - Dish chosen by the organizer, null if none yet
+ * @property {Array<Recipe>} selected - Dishes chosen by the organizer, empty if none yet
  * @property {Array<Suggestion>} suggestions - Dishes suggested by the players
  */
 
@@ -30,14 +30,16 @@ class LanMenu {
      * The menu of a LAN
      * @param {string} lanId - Id of the LAN this menu belongs to
      * @param {Array<Meal>} meals - Meals of the menu
+     * @param {string|null} theme - Key of the theme of the menu image
      * @param {string|null} id - Id of the menu in database
+     * @param {string|null} infoMessageId - Id of the menu message in the "informations" channel
      */
-    constructor(lanId, meals = [], theme = null, id = null) {
+    constructor(lanId, meals = [], theme = null, id = null, infoMessageId = null) {
         this.id = id;
         this.lanId = lanId;
         this.meals = meals;
         this.theme = theme;
-        this.infoMessageId = null;
+        this.infoMessageId = infoMessageId;
     }
 
     /**
@@ -47,9 +49,8 @@ class LanMenu {
      */
     static async createForLan(lan) {
         const doc = await LanMenu.model.create({ lanId: lan.id, meals: lan.getMeals() });
-        const { meals } = doc.toObject();
 
-        return new LanMenu(lan.id, meals, doc._id.toString());
+        return new LanMenu(lan.id, doc.meals, doc.theme, doc._id.toString());
     }
 
     /**
@@ -59,46 +60,108 @@ class LanMenu {
      * @param {string} userId - Discord id of the player making the suggestion
      * @param {Recipe} recipe - The suggested dish
      * @returns {Promise<void>}
+     * @throws {Error} If the menu no longer exists in database
      */
     async addSuggestion(date, period, userId, recipe) {
-        await LanMenu.model.updateOne(
+        const doc = await LanMenu.model.findOneAndUpdate(
             { lanId: this.lanId },
             { $push: { "meals.$[meal].suggestions": { userId, recipe } } },
-            { arrayFilters: [{ "meal.date": date, "meal.period": period }] }
+            { arrayFilters: [{ "meal.date": date, "meal.period": period }], new: true }
         );
+        if (!doc) throw new Error(`Menu not found for LAN ${this.lanId}`);
+
+        this.meals = doc.meals;
     }
 
     /**
-     * Choose a suggestion for a meal: its recipe is copied into `selected`
-     * @param {string} date - Day of the meal, format "YYYY-MM-DD"
-     * @param {"midi"|"soir"} period - Lunch or dinner
-     * @param {string} suggestionId - Id of the chosen suggestion
-     * @returns {Promise<boolean>} False if the meal or the suggestion does not exist
+     * Suggestions of the enabled meals, sorted by meal.
+     * A suggestion has no id in database: its key is computed from its content.
+     * @returns {Array<{ key: string, date: string, period: "midi"|"soir", userId: string, name: string, selected: boolean }>}
      */
-    async selectSuggestion(date, period, suggestionId) {
-        const doc = await LanMenu.model.findOne({ lanId: this.lanId });
-        const meal = doc?.meals.find((m) => m.date === date && m.period === period);
-        const suggestion = meal?.suggestions.id(suggestionId);
+    getSuggestions() {
+        return [...this.meals]
+            .filter((meal) => meal.enabled)
+            .flatMap((meal) => [...(meal.suggestions ?? [])].map(({ userId, recipe }) => ({
+                key: createHash("sha1").update(JSON.stringify([meal.date, meal.period, userId, recipe.name])).digest("hex").slice(0, 16),
+                date: meal.date,
+                period: meal.period,
+                userId,
+                name: recipe.name,
+                selected: (meal.selected ?? []).some((dish) => dish.name === recipe.name)
+            })))
+            .sort((a, b) => `${a.date} ${a.period}`.localeCompare(`${b.date} ${b.period}`));
+    }
+
+    /**
+     * Choose a suggestion for its meal: its dish is added to the ones already chosen
+     * @param {string} key - Key of the suggestion (see getSuggestions)
+     * @returns {Promise<boolean>} False if the suggestion does not exist
+     */
+    async selectSuggestion(key) {
+        return this.#updateSuggestionMeal(key, ({ name }, dishes) => ({
+            $set: { "meals.$[meal].selected": [...dishes.filter((dish) => dish !== name), name].map((dish) => ({ name: dish })) }
+        }));
+    }
+
+    /**
+     * Take the dish of a suggestion off its meal (the suggestion itself is kept)
+     * @param {string} key - Key of the suggestion (see getSuggestions)
+     * @returns {Promise<boolean>} False if the suggestion does not exist
+     */
+    async unselectSuggestion(key) {
+        return this.#updateSuggestionMeal(key, ({ name }, dishes) => ({
+            $set: { "meals.$[meal].selected": dishes.filter((dish) => dish !== name).map((dish) => ({ name: dish })) }
+        }));
+    }
+
+    /**
+     * Remove a suggestion from its meal, and take its dish off the meal if it was chosen
+     * @param {string} key - Key of the suggestion (see getSuggestions)
+     * @returns {Promise<boolean>} False if the suggestion does not exist
+     */
+    async removeSuggestion(key) {
+        return this.#updateSuggestionMeal(key, ({ userId, name }, dishes) => ({
+            $pull: { "meals.$[meal].suggestions": { userId, "recipe.name": name } },
+            $set: { "meals.$[meal].selected": dishes.filter((dish) => dish !== name).map((dish) => ({ name: dish })) }
+        }));
+    }
+
+    async #updateSuggestionMeal(key, getUpdate) {
+        const suggestion = this.getSuggestions().find((s) => s.key === key);
         if (!suggestion) return false;
 
-        meal.selected = suggestion.recipe.toObject();
-        await doc.save();
+        // Names of the dishes already chosen for this meal
+        const meal = this.meals.find((m) => m.date === suggestion.date && m.period === suggestion.period);
+        const dishes = [...(meal.selected ?? [])].map((dish) => dish.name);
+
+        const doc = await LanMenu.model.findOneAndUpdate(
+            { lanId: this.lanId },
+            getUpdate(suggestion, dishes),
+            { arrayFilters: [{ "meal.date": suggestion.date, "meal.period": suggestion.period }], new: true }
+        );
+        if (!doc) return false;
+
+        this.meals = doc.meals;
         return true;
     }
 
     /**
-     * Enable or disable a meal (a disabled meal is ignored by the menu image and the shopping list)
-     * @param {string} date - Day of the meal, format "YYYY-MM-DD"
-     * @param {"midi"|"soir"} period - Lunch or dinner
-     * @param {boolean} enabled - New state of the meal
+     * Enable or disable meals of a day (a disabled meal is ignored by the menu image)
+     * @param {string} date - Day of the meals, format "YYYY-MM-DD"
+     * @param {Array<"midi"|"soir">} periods - Lunch, dinner or both
+     * @param {boolean} enabled - New state of the meals
      * @returns {Promise<void>}
+     * @throws {Error} If the menu no longer exists in database
      */
-    async setMealEnabled(date, period, enabled) {
-        await LanMenu.model.updateOne(
+    async setMealsEnabled(date, periods, enabled) {
+        const doc = await LanMenu.model.findOneAndUpdate(
             { lanId: this.lanId },
             { $set: { "meals.$[meal].enabled": enabled } },
-            { arrayFilters: [{ "meal.date": date, "meal.period": period }] }
+            { arrayFilters: [{ "meal.date": date, "meal.period": { $in: periods } }], new: true }
         );
+        if (!doc) throw new Error(`Menu not found for LAN ${this.lanId}`);
+
+        this.meals = doc.meals;
     }
 
     /**
@@ -112,6 +175,16 @@ class LanMenu {
 
         this.theme = theme;
         await lanMenuModel.updateOne({ lanId: this.lanId }, { $set: { theme } });
+    }
+
+    /**
+     * Save the id of the menu message sent in the "informations" channel
+     * @param {string} infoMessageId - Id of the message
+     * @returns {Promise<void>}
+     */
+    async setInfoMessageId(infoMessageId) {
+        this.infoMessageId = infoMessageId;
+        await lanMenuModel.updateOne({ lanId: this.lanId }, { $set: { infoMessageId } });
     }
 }
 

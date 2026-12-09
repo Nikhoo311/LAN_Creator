@@ -1,4 +1,5 @@
-const { SlashCommandBuilder, ButtonBuilder, ButtonStyle, ActionRowBuilder, MessageFlags } = require("discord.js");
+const { SlashCommandBuilder, ButtonBuilder, ButtonStyle, ActionRowBuilder, MessageFlags, escapeMarkdown } = require("discord.js");
+const { createSuggestButton } = require("../../functions/utils/catalogView");
 
 module.exports = {
     name: "catalog",
@@ -9,21 +10,15 @@ module.exports = {
         .setDescription('Permet de mettre en place de catalogue de repas pour composer le menu des lans'),
 
     async execute(interaction, client) {
-        const message = `# 📖 Catalogue de repas pour \`\`${interaction.guild.name}\`\`\nIci c'est un endroit ou vous pouvez **consulter** et **proposer** des repas pour les prochaines lans !\n# Informations\n* Vous avez a disposition le bouton \`\`Catalogue\`\` pour consulter le catalogue de repas déjà en place.\n* Pour faire envoyer une suggestion de repas a faire pendant les lans alors le bouton \`\`Faire une suggestion\`\` est là.\n\nToutes les étapes sont indiquées.`
-
         const catalogButton = new ButtonBuilder()
             .setCustomId("catalog-btn")
             .setEmoji("📖")
             .setStyle(ButtonStyle.Secondary)
-            .setLabel("Catalogue")
+            .setLabel("Catalogue");
 
-        const sendSuggest = new ButtonBuilder()
-            .setCustomId("send-dish-suggest-btn")
-            .setStyle(ButtonStyle.Primary)
-            .setEmoji("📩")
-            .setLabel("Faire une suggestion")
-        
-        interaction.channel.send({content: message, components: [new ActionRowBuilder().addComponents(catalogButton).addComponents(sendSuggest)]})
-        interaction.reply({content: "✅ Le message à bien été envoyer avec succès !", flags: [MessageFlags.Ephemeral]})
+        const content = `# 📖 Catalogue de repas\nBienvenue dans le catalogue de **${escapeMarkdown(interaction.guild.name)}** ! Ici, tu peux **consulter** et **proposer** des plats pour les prochaines LANs.\n\n* **Catalogue** : parcours tous les plats déjà proposés.\n* **Faire une suggestion** : ajoute une idée de plat au catalogue.`;
+
+        await interaction.channel.send({ content, components: [new ActionRowBuilder().addComponents(catalogButton, createSuggestButton())] });
+        await interaction.reply({ content: "✅ Le message a bien été envoyé !", flags: [MessageFlags.Ephemeral] });
     }
 }

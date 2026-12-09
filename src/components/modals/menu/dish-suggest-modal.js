@@ -16,9 +16,9 @@ module.exports = {
             return await interaction.reply({ content: "❌ Le nom du plat doit contenir au moins 2 caractères.", flags: [MessageFlags.Ephemeral] });
         }
 
-        let catalog = await Catalog.fromGuildId(interaction.guildId);
+        let catalog = client.catalogs.get(interaction.guildId);
         if (!catalog) {
-            catalog = await Catalog.create(interaction.guildId, "Catalogue de " + interaction.guild.name);
+            catalog = await Catalog.create(interaction.guildId);
         }
 
         // Vérifier si le plat existe déjà
@@ -34,7 +34,7 @@ module.exports = {
         client.catalogs.set(interaction.guildId, catalog);
 
         return await interaction.reply({
-            content: `✅ La suggestion \`${name}\` a été ajoutée au catalogue !`,
+            content: `✅ Le plat \`${name}\` a été ajouté au catalogue !`,
             flags: [MessageFlags.Ephemeral]
         });
     }

@@ -2,6 +2,7 @@ const dayjs = require("dayjs");
 const { formatUrl } = require("../functions/utils/formatUrl");
 const { decrypt } = require("../functions/utils/crypt");
 const lanModel = require("../schemas/lan");
+const lanMenuModel = require("../schemas/lanMenu");
 const { createCanvas, loadImage } = require('canvas');
 const { ChannelType } = require("discord.js");
 
@@ -91,16 +92,18 @@ class Lan {
             channels: this.channels,
             startedAt: new Date(this.startedAt * 1000),
             endedAt: this.endedAt !== null ? new Date(this.endedAt * 1000) : null,
+            participants: this.participants,
         })
 
         this.id = lanObject._id.toString();
     }
 
     /**
-     * Delete a LAN from database
+     * Delete a LAN and its menu from database
      * @param {string} id Id of a Lan that we need to delete
      */
     static async deleteById(id) {
+        await lanMenuModel.deleteOne({ lanId: id });
         await Lan.model.findByIdAndDelete(id);
     }
 
@@ -114,6 +117,25 @@ class Lan {
         await Lan.model.findByIdAndUpdate(this.id, {
             participants: this.participants
         })
+    }
+
+    /**
+     * Check if a user takes part in the LAN
+     * @param {string} discordId The discord ID of the user
+     * @returns {boolean}
+     */
+    isParticipant(discordId) {
+        return this.participants.includes(discordId);
+    }
+
+    /**
+     * Text shown to a user who does not take part in the LAN, with a link to the channel where to register
+     * @returns {string}
+     */
+    getNotParticipantMessage() {
+        const general = this.channels.find((ch) => ch.name === "général");
+        const where = general ? ` Inscris-toi dans <#${general.channelId}>.` : "";
+        return `❌ Seuls les participants de la LAN peuvent proposer un plat.${where}`;
     }
 
     /**

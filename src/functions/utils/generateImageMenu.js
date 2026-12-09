@@ -55,7 +55,7 @@ function chunk(array, size) {
 // kind: "set" (chosen dish), "pending" (to define) or "none" (no meal)
 function mealInfo(meal) {
     if (!meal) return { kind: "none", title: "—", sub: null };
-    if (meal.selected?.name) return { kind: "set", title: meal.selected.name, sub: null };
+    if (meal.selected?.length) return { kind: "set", title: [...meal.selected].map((dish) => dish.name).join(" + "), sub: null };
 
     const count = meal.suggestions?.length ?? 0;
     return {
@@ -133,7 +133,9 @@ function drawPeriodIcon(ctx, period, x, y, r, color, backgroundColor) {
 
 // Draw one image of the menu (up to MAX_DAYS_PER_IMAGE days)
 function drawMenuPage(days, { title, page, pages, theme }) {
-    const colW = 290, gap = 16, pad = 48, headerH = 130, cardH = 244, rowGap = 16, bottom = 44;
+    const colW = 300, gap = 20, pad = 48, headerH = 136, rowGap = 20, bottom = 48;
+    const dayH = 84, blockH = 118, blockGap = 12, cardPad = 14; // inside a card
+    const cardH = dayH + blockH * 2 + blockGap + cardPad;
     const rows = Math.ceil(days.length / DAYS_PER_ROW);
     const cols = Math.max(Math.min(days.length, DAYS_PER_ROW), MIN_COLUMNS);
     const width = pad * 2 + cols * colW + (cols - 1) * gap;
@@ -172,29 +174,44 @@ function drawMenuPage(days, { title, page, pages, theme }) {
         ctx.restore();
 
         // Day number circle
-        ctx.fillStyle = theme.accent; ctx.beginPath(); ctx.arc(x + 40, y + 36, 22, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = theme.onCircle; ctx.font = "800 20px Inter"; ctx.textAlign = "center";
-        ctx.fillText(String(day.day), x + 40, y + 43); ctx.textAlign = "left";
-        ctx.fillStyle = theme.ink; ctx.font = "700 20px Inter"; ctx.fillText(day.weekday, x + 74, y + 33);
-        ctx.fillStyle = theme.slate; ctx.font = "400 14px Inter"; ctx.fillText(day.month, x + 74, y + 53);
+        ctx.fillStyle = theme.accent; ctx.beginPath(); ctx.arc(x + 42, y + 43, 24, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = theme.onCircle; ctx.font = "800 21px Inter"; ctx.textAlign = "center";
+        ctx.fillText(String(day.day), x + 42, y + 51); ctx.textAlign = "left";
+        ctx.fillStyle = theme.ink; ctx.font = "700 21px Inter"; ctx.fillText(day.weekday, x + 80, y + 40);
+        ctx.fillStyle = theme.slate; ctx.font = "400 15px Inter"; ctx.fillText(day.month, x + 80, y + 61);
 
         // Lunch then dinner
         ["midi", "soir"].forEach((period, k) => {
             const info = mealInfo(day[period]);
-            const bx = x + 12, by = y + 66 + k * 88, bw = colW - 24, bh = 82;
+            const bx = x + cardPad, by = y + dayH + k * (blockH + blockGap), bw = colW - cardPad * 2;
+            const textX = bx + 18, textW = bw - 36;
 
-            ctx.fillStyle = theme.block; roundedRect(ctx, bx, by, bw, bh, 12); ctx.fill();
-            drawPeriodIcon(ctx, period, bx + 20, by + 22, 7, theme.accentDark, theme.block);
-            ctx.fillStyle = theme.accentDark; ctx.font = "700 12px Inter"; ctx.fillText(period.toUpperCase(), bx + 34, by + 26);
+            ctx.fillStyle = theme.block; roundedRect(ctx, bx, by, bw, blockH, 14); ctx.fill();
+
+            // Period (and number of suggestions), at the top of the block
+            drawPeriodIcon(ctx, period, textX + 8, by + 25, 7, theme.accentDark, theme.block);
+            ctx.fillStyle = theme.accentDark; ctx.font = "700 13px Inter"; ctx.fillText(period.toUpperCase(), textX + 25, by + 30);
 
             if (info.sub) {
-                ctx.fillStyle = theme.muted; ctx.font = "400 12px Inter";
-                ctx.fillText(info.sub, bx + bw - 14 - ctx.measureText(info.sub).width, by + 26);
+                ctx.fillStyle = theme.muted; ctx.font = "400 13px Inter";
+                ctx.fillText(info.sub, textX + textW - ctx.measureText(info.sub).width, by + 30);
             }
 
+            // Dish, vertically centered in the rest of the block
             ctx.fillStyle = info.kind === "set" ? theme.ink : info.kind === "pending" ? theme.muted : theme.none;
-            ctx.font = info.kind === "none" ? "400 20px Inter" : "700 19px Inter";
-            wrapText(ctx, info.title, bw - 28, 2).forEach((line, li) => ctx.fillText(line, bx + 14, by + 50 + li * 22));
+            ctx.font = info.kind === "none" ? "400 21px Inter" : "700 21px Inter";
+            let lineHeight = 27, capHeight = 15, maxLines = 2;
+
+            // Several dishes may not fit: use a smaller text, on one more line
+            if (wrapText(ctx, info.title, textW, Infinity).length > maxLines) {
+                ctx.font = "700 16px Inter";
+                lineHeight = 21; capHeight = 12; maxLines = 3;
+            }
+
+            const lines = wrapText(ctx, info.title, textW, maxLines);
+            const textH = capHeight + (lines.length - 1) * lineHeight;
+            const firstLine = by + 76 - textH / 2 + capHeight;
+            lines.forEach((line, li) => ctx.fillText(line, textX, firstLine + li * lineHeight));
         });
     });
 

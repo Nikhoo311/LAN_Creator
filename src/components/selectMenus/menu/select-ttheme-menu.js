@@ -21,6 +21,9 @@ module.exports = {
         }
 
         const menu = client.lansMenus.get(lan.id);
+        if (!menu) {
+            return interaction.followUp({ content: "❌ Le menu de cette LAN est introuvable.", flags: [MessageFlags.Ephemeral] });
+        }
 
         // Save the theme chosen for this menu
         try {

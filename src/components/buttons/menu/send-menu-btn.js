@@ -1,5 +1,5 @@
-const { AttachmentBuilder, ContainerBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, MessageFlags, ButtonBuilder, ButtonStyle, ActionRowBuilder } = require("discord.js");
-const { generateMenuImages } = require("../../../functions/utils/generateImageMenu");
+const { MessageFlags } = require("discord.js");
+const { buildLanMenuMessage, refreshLanMenuMessage } = require("../../../functions/utils/lanMenuView");
 const { getLanForGuild } = require("../../../functions/utils/guildCache");
 
 module.exports = {
@@ -19,38 +19,17 @@ module.exports = {
         }
 
         const menu = client.lansMenus.get(lan.id);
-
-        const images = generateMenuImages(menu.meals, { title: `Menu`, theme: menu.theme });
-        const files = images.map((image) => new AttachmentBuilder(image.buffer, { name: image.name }));
-
-        const container = new ContainerBuilder()
-
-        if (images.length) {
-            container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
-                images.map((image) => new MediaGalleryItemBuilder().setURL(`attachment://${image.name}`))
-            ));
+        if (!menu) {
+            return interaction.followUp({ content: "❌ Le menu de cette LAN est introuvable.", flags: [MessageFlags.Ephemeral] });
         }
-
-        const sendSuggest = new ButtonBuilder()
-            .setCustomId("send-dish-suggest-btn")
-            .setStyle(ButtonStyle.Primary)
-            .setEmoji("📩")
-            .setLabel("Faire une suggestion")
-
-        const actionRow = new ActionRowBuilder().addComponents(sendSuggest);
-        container.addActionRowComponents(actionRow);
-
 
         const informationChannelId = lan.channels.filter(ch => ch.name === "informations")[0].channelId
         const informationChannel = interaction.guild.channels.cache.get(informationChannelId);
 
-        let message = null;
-        if (!menu.infoMessageId) {
-            message = await informationChannel.send({ components: [container], files, flags: [MessageFlags.IsComponentsV2] });
-            menu.infoMessageId = message.id;
-        } else {
-            message = informationChannel.messages.cache.get(menu.infoMessageId)
-            await message.edit({ components: [container], files, flags: [MessageFlags.IsComponentsV2] })
+        // Update the message already sent, or send a new one if there is none (or if it was deleted)
+        if (!await refreshLanMenuMessage(client, lan, menu)) {
+            const message = await informationChannel.send({ ...buildLanMenuMessage(menu), flags: [MessageFlags.IsComponentsV2] });
+            await menu.setInfoMessageId(message.id);
         }
 
         return await interaction.editReply({ content: `✅ Le menu à bien été envoyé dans <#${informationChannelId}> !` })

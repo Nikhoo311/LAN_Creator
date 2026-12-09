@@ -40,6 +40,11 @@ function getLanForGuild(client, lanId, guildId) {
     return lan && String(lan.guildId) === String(guildId) ? lan : null;
 }
 
+// LAN whose "informations" channel is the given one
+function getLanByInfoChannel(client, channelId) {
+    return client.lans.find((lan) => lan.channels.some((ch) => ch.name === "informations" && ch.channelId === channelId)) ?? null;
+}
+
 function hasConfigNameForGuild(client, guildId, name) {
     return configsForGuild(client, guildId).some((c) => c.name === name);
 }
@@ -66,6 +71,7 @@ module.exports = {
     configsForGuild,
     lansForGuild,
     getLanForGuild,
+    getLanByInfoChannel,
     hasConfigNameForGuild,
     getChosenConfigName,
     setChosenConfigName,

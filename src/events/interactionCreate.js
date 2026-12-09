@@ -23,7 +23,9 @@ module.exports = {
         else if (interaction.isButton()){
             const { buttons } = client;
             const { customId } = interaction;
-            const button = buttons.get(customId);
+            // A dynamic button carries data after its name (ex: catalog-next-btn-2)
+            const button = buttons.get(customId)
+                ?? buttons.find((btn) => btn.data.dynamic && customId.startsWith(`${btn.data.name}-`));
 
             if (!button) return new Error("The is no code for this button!")
 
