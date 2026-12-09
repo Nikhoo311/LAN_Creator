@@ -1,5 +1,6 @@
 const { EmbedBuilder, MessageFlags } = require("discord.js");
 const LanModel = require("../../../schemas/lan");
+const LanMenuModel = require("../../../schemas/lanMenu");
 const { lansForGuild } = require("../../../functions/utils/guildCache");
 
 module.exports = {
@@ -24,6 +25,11 @@ module.exports = {
         await LanModel.findByIdAndUpdate(lan.id, {
             endedAt: new Date(lan.endedAt * 1000)
         })
+
+        // The menu is no longer needed once the LAN is archived
+        await LanMenuModel.deleteOne({ lanId: lan.id });
+        client.lansMenus.delete(lan.id);
+
         const embedData = interaction.message.embeds[0].data;
         
         const channelVoiceState = lan.channels.filter(ch => ch.name.includes("Vocal")).length > 1 ? "Les salons vocaux" : "Le salon vocal"

@@ -5,6 +5,7 @@ const logger = require("../../../functions/utils/Logger.js");
 const { decrypt } = require("../../../functions/utils/crypt.js");
 const { getGuildConfig } = require("../../../functions/utils/guildCache");
 const { readFileSync } = require("fs");
+const LanMenu = require("../../../class/LanMenu.js");
 
 module.exports = {
     data: {
@@ -150,6 +151,7 @@ module.exports = {
 
             const lan = new Lan(nameLAN, channelsArray, config, [], null, null, null, interaction.guildId)
             await lan.create();
+            client.lansMenus.set(lan.id, await LanMenu.createForLan(lan));
 
             console.log("=========");
             logger.event(`Nouvelle LAN : ${nameLAN} (${lan.id}) /// Serveur : ${interaction.guild.name} (${interaction.guildId})`);
@@ -226,7 +228,7 @@ module.exports = {
             await generalChannel.setTopic(lan.id.toString());
             await generalChannel.send({ content: message, embeds: [participantsEmbed], components: [new ActionRowBuilder().addComponents(participantsButton, removeParticipantsButton)] });
             
-             const textDisplay = new TextDisplayBuilder(
+            const textDisplay = new TextDisplayBuilder(
                 { content: `## ⚙️ Gestion de la LAN ${lan.name}\n\nCe salon est réservé à l'organisation de la LAN. C'est ici que tu pourras supprimer la LAN, modifier les informations, gérer la liste des participants, les accès aux salons, etc...` }
             )
             const imageGestion = new AttachmentBuilder().setFile(readFileSync("./config/gestion_icon.png")).setName("gestion.png");

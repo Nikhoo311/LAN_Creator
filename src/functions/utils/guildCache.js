@@ -40,6 +40,21 @@ function getLanForGuild(client, lanId, guildId) {
     return lan && String(lan.guildId) === String(guildId) ? lan : null;
 }
 
+// LAN whose "informations" channel is the given one
+function getLanByInfoChannel(client, channelId) {
+    return client.lans.find((lan) => lan.channels.some((ch) => ch.name === "informations" && ch.channelId === channelId)) ?? null;
+}
+
+/**
+ * LAN and menu managed in the thread of an interaction
+ * @returns {{ lan: import("../class/Lan").Lan, menu: import("../class/LanMenu") }|null}
+ */
+function getManagedMenu(interaction, client) {
+    const lan = getLanForGuild(client, interaction.channel?.parent?.topic, interaction.guildId);
+    const menu = lan && client.lansMenus.get(lan.id);
+    return menu ? { lan, menu } : null;
+}
+
 function hasConfigNameForGuild(client, guildId, name) {
     return configsForGuild(client, guildId).some((c) => c.name === name);
 }
@@ -66,6 +81,8 @@ module.exports = {
     configsForGuild,
     lansForGuild,
     getLanForGuild,
+    getLanByInfoChannel,
+    getManagedMenu,
     hasConfigNameForGuild,
     getChosenConfigName,
     setChosenConfigName,

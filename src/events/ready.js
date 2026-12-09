@@ -4,6 +4,10 @@ const LanModel = require("../schemas/lan");
 const ConfigModel = require("../schemas/config");
 const GuildSettingsModel = require("../schemas/guildSettings");
 const { configId } = require("../functions/utils/guildCache");
+const lanMenu = require("../schemas/lanMenu");
+const LanMenu = require("../class/LanMenu");
+const catalog = require("../schemas/catalog");
+const Catalog = require("../class/Catalog");
 const { startPresence } = require("../functions/utils/presence");
 
 module.exports = {
@@ -42,6 +46,16 @@ module.exports = {
                 client.guildChosenConfig.set(gs.guildId, gs.chosenConfigName || "");
             }
 
+            const lanMenus = await lanMenu.find();
+            for (const menu of lanMenus) {
+                client.lansMenus.set(menu.lanId.toString(), new LanMenu(menu.lanId, menu.meals, menu.theme.toLowerCase(), menu.id, menu.infoMessageId));
+            }
+
+            const catalogs = await catalog.find();
+            for (const catalog of catalogs) {
+                client.catalogs.set(catalog.guildId, new Catalog(catalog.guildId, catalog.recipes, catalog.id));
+            }
+
             setInterval(() => {
                 const now = Math.floor(Date.now() / 1000);
                 
@@ -66,11 +80,12 @@ module.exports = {
                         const photos = channels.find((ch) => ch.name.toLowerCase() == "photos");
                         if (photos?.channelId) {
                             const photosCh = client.channels.cache.get(photos.channelId);
-                            await photosCh.permissionOverwrites.edit(photosCh.guild.roles.everyone, { SendMessages: false }).catch(() => {});
+                            await photosCh?.permissionOverwrites.edit(photosCh.guild.roles.everyone, { SendMessages: false }).catch(() => {});
                         }
 
                         client.lans.delete(lan.id)
-                        await LanModel.findByIdAndDelete(lan.id);
+                        client.lansMenus.delete(lan.id);
+                        await Lan.deleteById(lan.id);
                     }
                 });
             }, 60 * 100);
