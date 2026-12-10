@@ -1,5 +1,6 @@
-const { AttachmentBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
-const { generateRecapImage, generatePlayerImage } = require("../functions/utils/generateImageStats");
+const { AttachmentBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, StringSelectMenuOptionBuilder } = require("discord.js");
+const Stat = require("../class/Stat");
+const { generateRecapImage, generatePlayerImage, generateYearImage } = require("../functions/utils/generateImageStats");
 
 /**
  * Button showing to a participant his own statistics of a LAN
@@ -93,4 +94,56 @@ async function buildPlayerStatsMessage(client, stats, player, member) {
     };
 }
 
-module.exports = { createMyStatsButton, buildRecapMessage, buildPlayerStatsMessage };
+/**
+ * Statistics of the finished LANs of a server, by year of start (the most recent year first)
+ * @param {import("discord.js").Client} client
+ * @param {string} guildId - Id of the server
+ * @returns {Map<number, Array<Stat>>}
+ */
+function getStatsByYear(client, guildId) {
+    const years = new Map();
+    const finished = client.lanStats
+        .filter((stats) => stats.guildId === guildId && !client.lans.has(stats.lanId) && !stats.isEmpty())
+        .sort((a, b) => a.startedAt - b.startedAt);
+
+    for (const stats of finished.values()) {
+        const year = stats.startedAt.getFullYear();
+        years.set(year, [...(years.get(year) ?? []), stats]);
+    }
+
+    return new Map([...years].sort((a, b) => b[0] - a[0]));
+}
+
+/**
+ * Build the message with the recap image of a year, and a select to change the year
+ * @param {import("discord.js").Guild} guild - Server of the LANs
+ * @param {Map<number, Array<Stat>>} years - Statistics by year (see getStatsByYear)
+ * @param {number} year - Year to show
+ */
+async function buildYearMessage(guild, years, year) {
+    const list = years.get(year);
+    const summary = Stat.summarizeAll(list);
+    const players = await resolvePlayers(guild, [...new Set(summary.awards.map((award) => award.userId))]);
+
+    const image = await generateYearImage(summary, { year, guildName: guild.name, lanNames: list.map((stats) => stats.lanName) }, players);
+
+    // A select holds 25 options at most: the most recent years
+    const yearSelect = new StringSelectMenuBuilder()
+        .setCustomId("select-stats-year")
+        .setPlaceholder("Choisir une année...")
+        .setOptions([...years].slice(0, 25).map(([value, lans]) =>
+            new StringSelectMenuOptionBuilder()
+                .setLabel(String(value))
+                .setDescription(`${lans.length} LAN${lans.length > 1 ? "s" : ""}`)
+                .setValue(String(value))
+                .setDefault(value === year)
+        ));
+
+    return {
+        files: [new AttachmentBuilder(image, { name: `recap-${year}.png` })],
+        components: [new ActionRowBuilder().addComponents(yearSelect)],
+        attachments: []
+    };
+}
+
+module.exports = { createMyStatsButton, buildRecapMessage, buildPlayerStatsMessage, getStatsByYear, buildYearMessage };

@@ -16,10 +16,11 @@ const AWARDS = {
     voice: { title: "Champion du vocal", detail: (award) => `${formatDuration(award.minutes)} en vocal` },
     nightOwl: { title: "Couche-tard", detail: (award) => `encore là à ${formatHour(award.at)}` },
     gamer: { title: "Plus gros joueur", detail: (award) => `${formatDuration(award.minutes)} de jeu` },
-    allRounder: { title: "Touche-à-tout", detail: (award) => `${award.count} jeux différents` }
+    allRounder: { title: "Touche-à-tout", detail: (award) => `${award.count} jeux différents` },
+    regular: { title: "Le plus assidu", detail: (award) => `${award.count} LANs` }
 };
 
-const STICKER_ANGLES = [-0.04, 0.035, -0.025, 0.04];
+const STICKER_ANGLES = [-0.04, 0.035, -0.025, 0.04, -0.03];
 
 /* ---------- Formatting ---------- */
 
@@ -136,15 +137,28 @@ function drawBigNumber(ctx, text, x, y, size, palette, maxWidth) {
 }
 
 // Award shown as a glass sticker, slightly turned
-function drawSticker(ctx, x, y, angle, { label, name, detail }, palette) {
+function drawSticker(ctx, x, y, w, angle, { label, name, detail }, palette) {
+    const textW = w - 36;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
-    drawGlass(ctx, 0, 0, 250, 108, 22);
-    drawText(ctx, label.toUpperCase(), 20, 32, { font: "800 13px Inter", color: palette.accent, maxWidth: 214 });
-    drawText(ctx, name, 20, 70, { font: `${fitFontSize(ctx, name, "Anton", 30, 22, 214)}px Anton`, color: INK, maxWidth: 214 });
-    drawText(ctx, detail, 20, 94, { font: "600 14px Inter", color: SOFT, maxWidth: 214 });
+    drawGlass(ctx, 0, 0, w, 108, 22);
+    drawText(ctx, label.toUpperCase(), 20, 32, { font: "800 13px Inter", color: palette.accent, maxWidth: textW });
+    drawText(ctx, name, 20, 70, { font: `${fitFontSize(ctx, name, "Anton", 30, 22, textW)}px Anton`, color: INK, maxWidth: textW });
+    drawText(ctx, detail, 20, 94, { font: "600 14px Inter", color: SOFT, maxWidth: textW });
     ctx.restore();
+}
+
+// Row of stickers along the bottom of an image (narrower when there are 5 of them)
+function drawStickers(ctx, title, stickers, palette, { x, y, width }) {
+    drawText(ctx, title, x, y - 32, { font: "800 15px Inter", color: SOFT });
+    if (!stickers.length) {
+        drawText(ctx, "Aucun titre pour le moment", x, y + 18, { font: "600 20px Inter", color: SOFT });
+        return;
+    }
+
+    const step = stickers.length > 4 ? width / stickers.length : 275;
+    stickers.forEach((sticker, i) => drawSticker(ctx, x + i * step, y + (i % 2) * 34, Math.min(250, step - 22), STICKER_ANGLES[i], sticker, palette));
 }
 
 async function loadAvatar(url) {
@@ -176,6 +190,37 @@ function drawAvatar(ctx, image, name, x, y, size, palette) {
     ctx.beginPath();
     ctx.arc(x + size / 2, y + size / 2, size / 2 + 1.5, 0, Math.PI * 2);
     ctx.stroke();
+}
+
+// Awards as stickers: title, then the name of the winner
+function awardStickers(awards, players) {
+    return awards.map((award) => ({
+        label: AWARDS[award.key].title,
+        name: players.get(award.userId)?.name ?? "Joueur inconnu",
+        detail: AWARDS[award.key].detail(award)
+    }));
+}
+
+// Glass card with the most played game in big, then the next ones
+function drawGamesCard(ctx, x, y, w, title, games, describeTop, palette) {
+    drawGlass(ctx, x, y, w, 380, 28);
+    drawText(ctx, title, x + 32, y + 46, { font: "800 15px Inter", color: SOFT });
+
+    const [top, ...others] = games;
+    if (!top) {
+        drawText(ctx, "Aucun jeu détecté", x + 32, y + 118, { font: "700 24px Inter", color: SOFT });
+        return;
+    }
+
+    const topName = top.name.toUpperCase();
+    drawText(ctx, topName, x + 30, y + 118, { font: `${fitFontSize(ctx, topName, "Anton", 64, 40, w - 60)}px Anton`, color: INK, maxWidth: w - 60 });
+    drawText(ctx, describeTop(top), x + 32, y + 154, { font: "700 20px Inter", color: palette.accent });
+    others.slice(0, 4).forEach((game, i) => {
+        const rowY = y + 208 + i * 40;
+        drawText(ctx, String(i + 2), x + 32, rowY, { font: "24px Anton", color: palette.accent });
+        drawText(ctx, game.name, x + 64, rowY, { font: "700 19px Inter", color: INK, maxWidth: w - 190 });
+        drawText(ctx, formatDuration(game.minutes), x + w - 32, rowY, { font: "600 17px Inter", color: SOFT, align: "right" });
+    });
 }
 
 /* ---------- API ---------- */
@@ -212,35 +257,9 @@ async function generateRecapImage(summary, { name, startedAt, endedAt, live }, p
     drawText(ctx, `et ${formatDuration(totals.gameMinutes)} à jouer · jusqu'à ${totals.peak.count} en même temps`, P, 450, { font: "600 21px Inter", color: SOFT, maxWidth: 560 });
 
     // Game of the LAN, then the next ones
-    const cardX = 640, cardW = W - P - cardX;
-    drawGlass(ctx, cardX, 96, cardW, 380, 28);
-    drawText(ctx, "LE JEU DE LA LAN", cardX + 32, 142, { font: "800 15px Inter", color: SOFT });
+    drawGamesCard(ctx, 640, 96, W - P - 640, "LE JEU DE LA LAN", games, (game) => `${formatDuration(game.minutes)} · ${plural(game.players, "joueur")}`, palette);
 
-    const [top, ...others] = games;
-    if (top) {
-        const topName = top.name.toUpperCase();
-        drawText(ctx, topName, cardX + 30, 214, { font: `${fitFontSize(ctx, topName, "Anton", 64, 40, cardW - 60)}px Anton`, color: INK, maxWidth: cardW - 60 });
-        drawText(ctx, `${formatDuration(top.minutes)} · ${plural(top.players, "joueur")}`, cardX + 32, 250, { font: "700 20px Inter", color: palette.accent });
-        others.slice(0, 4).forEach((game, i) => {
-            const y = 304 + i * 40;
-            drawText(ctx, String(i + 2), cardX + 32, y, { font: "24px Anton", color: palette.accent });
-            drawText(ctx, game.name, cardX + 64, y, { font: "700 19px Inter", color: INK, maxWidth: cardW - 190 });
-            drawText(ctx, formatDuration(game.minutes), cardX + cardW - 32, y, { font: "600 17px Inter", color: SOFT, align: "right" });
-        });
-    } else {
-        drawText(ctx, "Aucun jeu détecté", cardX + 32, 214, { font: "700 24px Inter", color: SOFT });
-    }
-
-    // Awards
-    drawText(ctx, "LES TITRES", P, 540, { font: "800 15px Inter", color: SOFT });
-    if (!awards.length) {
-        drawText(ctx, "Aucun titre pour le moment", P, 590, { font: "600 20px Inter", color: SOFT });
-    }
-    awards.forEach((award, i) => drawSticker(ctx, P + i * 275, 572 + (i % 2) * 34, STICKER_ANGLES[i], {
-        label: AWARDS[award.key].title,
-        name: players.get(award.userId)?.name ?? "Joueur inconnu",
-        detail: AWARDS[award.key].detail(award)
-    }, palette));
+    drawStickers(ctx, "LES TITRES", awardStickers(awards, players), palette, { x: P, y: 572, width: W - 2 * P });
 
     drawText(ctx, datesLabel(startedAt, endedAt), W - P, H - 30, { font: "600 15px Inter", color: FAINT, align: "right" });
 
@@ -278,37 +297,49 @@ async function generatePlayerImage(player, { lanName, name, avatarUrl }, themeKe
     drawText(ctx, `et ${formatDuration(player.gameMinutes)} à jouer · ${games.length} ${games.length > 1 ? "jeux lancés" : "jeu lancé"}`, P, 450, { font: "600 21px Inter", color: SOFT, maxWidth: 560 });
 
     // Favorite game, then the next ones
-    const cardX = 640, cardW = W - P - cardX;
-    drawGlass(ctx, cardX, 96, cardW, 380, 28);
-    drawText(ctx, "TON JEU N°1", cardX + 32, 142, { font: "800 15px Inter", color: SOFT });
-
-    const [top, ...others] = games;
-    if (top) {
-        const topName = top.name.toUpperCase();
-        drawText(ctx, topName, cardX + 30, 214, { font: `${fitFontSize(ctx, topName, "Anton", 64, 40, cardW - 60)}px Anton`, color: INK, maxWidth: cardW - 60 });
-        drawText(ctx, formatDuration(top.minutes), cardX + 32, 250, { font: "700 20px Inter", color: palette.accent });
-        others.slice(0, 4).forEach((game, i) => {
-            const y = 304 + i * 40;
-            drawText(ctx, String(i + 2), cardX + 32, y, { font: "24px Anton", color: palette.accent });
-            drawText(ctx, game.name, cardX + 64, y, { font: "700 19px Inter", color: INK, maxWidth: cardW - 190 });
-            drawText(ctx, formatDuration(game.minutes), cardX + cardW - 32, y, { font: "600 17px Inter", color: SOFT, align: "right" });
-        });
-    } else {
-        drawText(ctx, "Aucun jeu détecté", cardX + 32, 214, { font: "700 24px Inter", color: SOFT });
-    }
+    drawGamesCard(ctx, 640, 96, W - P - 640, "TON JEU N°1", games, (game) => formatDuration(game.minutes), palette);
 
     // Awards won by the participant
-    drawText(ctx, awards.length > 1 ? "TES TITRES" : "TON TITRE", P, 540, { font: "800 15px Inter", color: SOFT });
-    if (!awards.length) {
-        drawText(ctx, "Aucun titre pour le moment", P, 590, { font: "600 20px Inter", color: SOFT });
-    }
-    awards.forEach((award, i) => drawSticker(ctx, P + i * 275, 572 + (i % 2) * 34, STICKER_ANGLES[i], {
-        label: "Titre",
-        name: AWARDS[award.key].title,
-        detail: AWARDS[award.key].detail(award)
-    }, palette));
+    const stickers = awards.map((award) => ({ label: "Titre", name: AWARDS[award.key].title, detail: AWARDS[award.key].detail(award) }));
+    drawStickers(ctx, awards.length > 1 ? "TES TITRES" : "TON TITRE", stickers, palette, { x: P, y: 572, width: W - 2 * P });
 
     return canvas.toBuffer("image/png");
 }
 
-module.exports = { generateRecapImage, generatePlayerImage };
+/**
+ * Draw the recap of a year of LANs
+ * @param {Summary & { lans: number }} summary - Numbers of the LANs of the year (see Stat.summarizeAll)
+ * @param {object} info
+ * @param {number} info.year
+ * @param {string} info.guildName - Name of the server
+ * @param {Array<string>} info.lanNames - Names of the LANs of the year
+ * @param {Map<string, { name: string, avatarUrl: string|null }>} players - Name of the winners of the awards
+ * @returns {Promise<Buffer>} PNG image
+ */
+async function generateYearImage(summary, { year, guildName, lanNames }, players) {
+    const W = 1200, H = 800, P = 56;
+    const palette = getPalette(null);
+    const { totals, games, awards, lans } = summary;
+
+    const canvas = createCanvas(W, H);
+    const ctx = canvas.getContext("2d");
+    drawBackground(ctx, W, H, palette);
+
+    // Voice time of the year, as the headline
+    ctx.font = "800 17px Inter";
+    const state = ` · RÉCAP ${year}`;
+    drawText(ctx, `${fitText(ctx, guildName.toUpperCase(), 540 - ctx.measureText(state).width)}${state}`, P, 76, { font: "800 17px Inter", color: SOFT });
+    drawText(ctx, `EN ${year}, VOUS AVEZ PASSÉ`, P, 146, { font: "38px Anton", color: INK });
+    drawBigNumber(ctx, formatBig(totals.voiceMinutes), P - 6, 350, 200, palette, 560);
+    drawText(ctx, "EN VOCAL", P, 408, { font: "52px Anton", color: INK });
+    drawText(ctx, `sur ${plural(lans, "LAN")} · ${formatDuration(totals.gameMinutes)} à jouer · ${plural(totals.players, "participant")}`, P, 450, { font: "600 21px Inter", color: SOFT, maxWidth: 560 });
+
+    drawGamesCard(ctx, 640, 96, W - P - 640, "LE JEU DE L'ANNÉE", games, (game) => `${formatDuration(game.minutes)} · ${plural(game.players, "joueur")}`, palette);
+    drawStickers(ctx, "LES TITRES DE L'ANNÉE", awardStickers(awards, players), palette, { x: P, y: 572, width: W - 2 * P });
+
+    drawText(ctx, lanNames.join(" · "), W - P, H - 30, { font: "600 15px Inter", color: FAINT, align: "right", maxWidth: W - 2 * P });
+
+    return canvas.toBuffer("image/png");
+}
+
+module.exports = { generateRecapImage, generatePlayerImage, generateYearImage };

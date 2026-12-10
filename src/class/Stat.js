@@ -17,11 +17,18 @@ const sum = (values) => values.reduce((total, value) => total + value, 0);
 
 /**
  * @typedef {Object} Award
- * @property {"voice"|"nightOwl"|"gamer"|"allRounder"} key
+ * @property {"voice"|"nightOwl"|"gamer"|"allRounder"|"regular"} key
  * @property {string} userId - Participant who wins it
  * @property {number} [minutes] - Voice or game time ("voice" and "gamer")
  * @property {Date} [at] - Latest time in voice ("nightOwl")
- * @property {number} [count] - Number of different games ("allRounder")
+ * @property {number} [count] - Number of different games ("allRounder") or of LANs ("regular")
+ */
+
+/**
+ * @typedef {Object} Summary
+ * @property {{ voiceMinutes: number, gameMinutes: number, players: number, peak: { count: number, at: Date|null } }} totals
+ * @property {Array<{ name: string, minutes: number, players: number }>} games - Games, the most played first
+ * @property {Array<Award>} awards
  */
 
 class Stat {
@@ -160,10 +167,55 @@ class Stat {
 
     /**
      * Numbers shown in the recap of the LAN
-     * @returns {{ totals: { voiceMinutes: number, gameMinutes: number, players: number, peak: { count: number, at: Date|null } }, games: Array<{ name: string, minutes: number, players: number }>, awards: Array<Award> }}
+     * @returns {Summary}
      */
     getSummary() {
-        const players = this.players.map((player) => ({
+        return Stat.#summarize(this.players, this.peak, this.nightOwl);
+    }
+
+    /**
+     * Numbers of several LANs together (the LANs of a year)
+     * @param {Array<Stat>} list - Statistics of the LANs
+     * @returns {Summary & { lans: number }}
+     */
+    static summarizeAll(list) {
+        // Participants of every LAN, with their times added up
+        const players = new Map();
+        for (const stats of list) {
+            for (const { userId, voiceMinutes, games } of stats.players) {
+                const player = players.get(userId) ?? { userId, voiceMinutes: 0, games: [] };
+                player.voiceMinutes += voiceMinutes;
+                for (const { name, minutes } of games) {
+                    const game = player.games.find((g) => g.name === name);
+                    if (game) game.minutes += minutes;
+                    else player.games.push({ name, minutes });
+                }
+                players.set(userId, player);
+            }
+        }
+
+        const peak = list.reduce((max, stats) => (stats.peak.count > max.count ? stats.peak : max), { count: 0, at: null });
+        const nightOwl = list
+            .map((stats) => stats.nightOwl)
+            .filter((owl) => owl.userId)
+            .reduce((latest, owl) => (!latest || nightMinutes(owl.at) > nightMinutes(latest.at) ? owl : latest), null);
+
+        const summary = Stat.#summarize([...players.values()], peak, nightOwl ?? { userId: null, at: null });
+
+        // Participant registered to the most LANs
+        const lansByPlayer = new Map();
+        for (const stats of list) {
+            for (const userId of stats.participants) lansByPlayer.set(userId, (lansByPlayer.get(userId) ?? 0) + 1);
+        }
+        const [regular] = [...lansByPlayer].sort((a, b) => b[1] - a[1]);
+        if (regular && regular[1] >= 2) summary.awards.push({ key: "regular", userId: regular[0], count: regular[1] });
+
+        return { ...summary, lans: list.length };
+    }
+
+    // Totals, games and awards of a list of participants
+    static #summarize(playersStats, peak, nightOwl) {
+        const players = playersStats.map((player) => ({
             userId: player.userId,
             voiceMinutes: player.voiceMinutes,
             gameMinutes: sum(player.games.map((game) => game.minutes)),
@@ -172,7 +224,7 @@ class Stat {
 
         // Time of each game, added up for all the participants
         const games = new Map();
-        for (const player of this.players) {
+        for (const player of playersStats) {
             for (const { name, minutes } of player.games) {
                 const game = games.get(name) ?? { name, minutes: 0, players: 0 };
                 game.minutes += minutes;
@@ -190,7 +242,7 @@ class Stat {
         const awards = [];
         const voice = best("voiceMinutes");
         if (voice) awards.push({ key: "voice", userId: voice.userId, minutes: voice.voiceMinutes });
-        if (this.nightOwl.userId) awards.push({ key: "nightOwl", userId: this.nightOwl.userId, at: this.nightOwl.at });
+        if (nightOwl.userId) awards.push({ key: "nightOwl", userId: nightOwl.userId, at: nightOwl.at });
         const gamer = best("gameMinutes");
         if (gamer) awards.push({ key: "gamer", userId: gamer.userId, minutes: gamer.gameMinutes });
         const allRounder = best("gamesCount", 2);
@@ -201,7 +253,7 @@ class Stat {
                 voiceMinutes: sum(players.map((p) => p.voiceMinutes)),
                 gameMinutes: sum(players.map((p) => p.gameMinutes)),
                 players: players.length,
-                peak: this.peak
+                peak
             },
             games: [...games.values()].sort((a, b) => b.minutes - a.minutes),
             awards
