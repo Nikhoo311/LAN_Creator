@@ -1,5 +1,5 @@
-const { createCanvas, registerFont } = require("canvas");
-const path = require("path");
+const { createCanvas } = require("canvas");
+const { roundedRect } = require("./canvasHelpers");
 const { Lan } = require("../../class/Lan");
 const { getTheme } = require("./menuThemes");
 
@@ -11,18 +11,6 @@ const MIN_COLUMNS = Lan.DEFAULT_DAYS;
 
 const WEEKDAYS = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
-
-// node-canvas only reads TTF/OTF reliably (not WOFF/WOFF2)
-const fontsRoot = path.dirname(require.resolve("@expo-google-fonts/inter/package.json"));
-const FONT_FILES = {
-    400: "400Regular/Inter_400Regular.ttf",
-    600: "600SemiBold/Inter_600SemiBold.ttf",
-    700: "700Bold/Inter_700Bold.ttf",
-    800: "800ExtraBold/Inter_800ExtraBold.ttf"
-};
-for (const [weight, file] of Object.entries(FONT_FILES)) {
-    registerFont(path.join(fontsRoot, file), { family: "Inter", weight });
-}
 
 /* ---------- Data preparation ---------- */
 
@@ -73,16 +61,6 @@ function rangeLabel(days) {
 }
 
 /* ---------- Drawing ---------- */
-
-function roundedRect(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-}
 
 // Split a text into lines of a maximal width (adds "…" if it exceeds maxLines)
 function wrapText(ctx, text, maxWidth, maxLines) {

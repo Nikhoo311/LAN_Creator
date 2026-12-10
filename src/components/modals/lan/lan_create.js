@@ -1,11 +1,13 @@
 const { PermissionFlagsBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize, MediaGalleryBuilder, MediaGalleryItemBuilder, AttachmentBuilder } = require("discord.js");
 const { color } = require('../../../../config/config.json');
 const { Lan } = require("../../../class/Lan.js")
+const { createMyStatsButton } = require("../../../views/statsView");
 const logger = require("../../../functions/utils/Logger.js");
 const { decrypt } = require("../../../functions/utils/crypt.js");
 const { getGuildConfig } = require("../../../functions/utils/guildCache");
 const { readFileSync } = require("fs");
 const LanMenu = require("../../../class/LanMenu.js");
+const Stat = require("../../../class/Stat");
 
 module.exports = {
     data: {
@@ -152,6 +154,7 @@ module.exports = {
             const lan = new Lan(nameLAN, channelsArray, config, [], null, null, null, interaction.guildId)
             await lan.create();
             client.lansMenus.set(lan.id, await LanMenu.createForLan(lan));
+            client.lanStats.set(lan.id, await Stat.createForLan(lan, client.lansMenus.get(lan.id)));
 
             console.log("=========");
             logger.event(`Nouvelle LAN : ${nameLAN} (${lan.id}) /// Serveur : ${interaction.guild.name} (${interaction.guildId})`);
@@ -256,7 +259,7 @@ module.exports = {
             await thread.members.add(interaction.user.id);
             await thread.send({ components: [container], files:[imageGestion], flags: [MessageFlags.IsComponentsV2] });
 
-            await informationChannel.send({ embeds: [informationEmbed], components: [ new ActionRowBuilder().addComponents(btnaddressMaps, btnaddressWaze), new ActionRowBuilder().addComponents(btnGoogleAgenda) ] })
+            await informationChannel.send({ embeds: [informationEmbed], components: [ new ActionRowBuilder().addComponents(btnaddressMaps, btnaddressWaze), new ActionRowBuilder().addComponents(btnGoogleAgenda, createMyStatsButton(lan.id)) ] })
             await informationChannel.send({ embeds: [logistiqueEmbed] })
             
             // Ajout dans une collection (a voir comment faire pour avoir les données persistantes)

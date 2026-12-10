@@ -1,11 +1,13 @@
 const { ButtonStyle, MessageFlags, ChannelType, PermissionFlagsBits, AttachmentBuilder, EmbedBuilder, ButtonBuilder, ActionRowBuilder, TextDisplayBuilder, ContainerBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder } = require("discord.js");
 const { Lan } = require("../../../class/Lan");
+const { createMyStatsButton } = require("../../../views/statsView");
 const { color } = require("../../../../config/config.json");
 const { getGuildConfig } = require("../../../functions/utils/guildCache");
 const { decrypt } = require("../../../functions/utils/crypt");
 const logger = require("../../../functions/utils/Logger");
 const { readFileSync } = require("fs");
 const LanMenu = require("../../../class/LanMenu");
+const Stat = require("../../../class/Stat");
 
 function parseRecapContainer(recapContainer) {
     const result = {
@@ -156,6 +158,7 @@ module.exports = {
             const lan = new Lan(lanName, channelsArray, config, data.participants, null, startedSec, endedSec, interaction.guildId);
             await lan.create();
             client.lansMenus.set(lan.id, await LanMenu.createForLan(lan));
+            client.lanStats.set(lan.id, await Stat.createForLan(lan, client.lansMenus.get(lan.id)));
 
             const logistiqueEmbed = new EmbedBuilder()
                 .setColor(color.red)
@@ -286,7 +289,7 @@ module.exports = {
             await thread.members.add(interaction.user.id);
             await thread.send({ components: [container], files:[imageGestion], flags: [MessageFlags.IsComponentsV2] });
 
-            await informationChannel.send({ embeds: [informationEmbed], components: [ new ActionRowBuilder().addComponents(btnaddressMaps, btnaddressWaze), new ActionRowBuilder().addComponents(btnGoogleAgenda) ] })
+            await informationChannel.send({ embeds: [informationEmbed], components: [ new ActionRowBuilder().addComponents(btnaddressMaps, btnaddressWaze), new ActionRowBuilder().addComponents(btnGoogleAgenda, createMyStatsButton(lan.id)) ] })
             await informationChannel.send({ embeds: [logistiqueEmbed], components: googleSheetButton ? [new ActionRowBuilder().addComponents(googleSheetButton)] : [] })
 
             await client.lans.set(lan.id, lan);

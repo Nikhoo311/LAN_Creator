@@ -14,7 +14,7 @@ const MealSchema = new mongoose.Schema({
 
 const LanMenuSchema = new mongoose.Schema({
   lanId: { type: mongoose.Schema.Types.ObjectId, ref: "lans", required: true, unique: true },
-  theme: { type: String, default: "turquoise" },
+  theme: { type: String, default: "rouge" },
   infoMessageId: { type: String, default: null },                  // message du menu dans "informations"
   meals: { type: [MealSchema], default: [] }
 });
