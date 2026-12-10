@@ -9,6 +9,9 @@ const LanMenu = require("../class/LanMenu");
 const catalog = require("../schemas/catalog");
 const Catalog = require("../class/Catalog");
 const { startPresence } = require("../functions/utils/presence");
+const { startStatsTracker } = require("../functions/utils/statsTracker");
+const Stat = require("../class/Stat");
+const { buildRecapMessage } = require("../views/statsView");
 
 module.exports = {
     name: "clientReady",
@@ -51,6 +54,16 @@ module.exports = {
                 client.lansMenus.set(menu.lanId.toString(), new LanMenu(menu.lanId, menu.meals, menu.theme.toLowerCase(), menu.id, menu.infoMessageId));
             }
 
+            // Statistics of every LAN, archived ones included (for the "Mes stats" button under their recap)
+            for (const stats of await Stat.findAll()) {
+                client.lanStats.set(stats.lanId, stats);
+            }
+
+            // LANs created before the statistics existed
+            for (const lan of client.lans.values()) {
+                if (!client.lanStats.has(lan.id)) client.lanStats.set(lan.id, await Stat.createForLan(lan, client.lansMenus.get(lan.id)));
+            }
+
             const catalogs = await catalog.find();
             for (const catalog of catalogs) {
                 client.catalogs.set(catalog.guildId, new Catalog(catalog.guildId, catalog.recipes, catalog.id));
@@ -60,7 +73,10 @@ module.exports = {
                 const now = Math.floor(Date.now() / 1000);
                 
                 client.lans.forEach(async (lan) => {
-                    if (lan.endedAt && now >= lan.endedAt) {
+                    if (lan.endedAt && now >= lan.endedAt && !lan.ending) {
+                        // The interval may run again before the end is over: the LAN is only closed once
+                        lan.ending = true;
+
                         const channels = lan.channels;
                         const vocalChannels = channels.filter((ch) => ch.name.toLowerCase().includes("vocal"));
                         const textChannels = channels.filter(
@@ -80,6 +96,22 @@ module.exports = {
                         const photos = channels.find((ch) => ch.name.toLowerCase() == "photos");
                         if (photos?.channelId) {
                             const photosCh = client.channels.cache.get(photos.channelId);
+
+                            // Recap of the LAN, posted before the channel becomes read-only.
+                            // Its statistics are kept (with the final list of participants), unless nothing was recorded.
+                            try {
+                                const stats = client.lanStats.get(lan.id);
+                                if (stats && !stats.isEmpty()) {
+                                    await stats.save(lan, client.lansMenus.get(lan.id));
+                                    if (photosCh) await photosCh.send(await buildRecapMessage(client, stats, photosCh.guild));
+                                } else if (stats) {
+                                    await Stat.deleteByLanId(lan.id);
+                                    client.lanStats.delete(lan.id);
+                                }
+                            } catch (error) {
+                                logger.error(error);
+                            }
+
                             await photosCh?.permissionOverwrites.edit(photosCh.guild.roles.everyone, { SendMessages: false }).catch(() => {});
                         }
 
@@ -93,6 +125,7 @@ module.exports = {
             logger.error(error)
         }
         startPresence(client);
+        startStatsTracker(client);
         logger.clientStart(`${client.user.tag} est en ligne !`)
         
     }

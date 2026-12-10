@@ -2,7 +2,7 @@ const fs = require("fs");
 const path = require("path");
 
 const THEMES_PATH = path.join(__dirname, "../../../config/menuThemes.json");
-const DEFAULT_THEME = "turquoise";
+const DEFAULT_THEME = "rouge";
 
 let cache = null;
 

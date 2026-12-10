@@ -1,5 +1,6 @@
 const { MessageFlags, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize, ButtonBuilder, ButtonStyle, ContainerBuilder } = require('discord.js');
 const { Lan } = require("../../../class/Lan");
+const Stat = require("../../../class/Stat");
 const { getLanForGuild } = require("../../../functions/utils/guildCache");
 
 module.exports = {
@@ -24,6 +25,10 @@ module.exports = {
             await Lan.deleteById(lan.id);
             client.lans.delete(lan.id);
             client.lansMenus.delete(lan.id);
+
+            // Only the statistics of archived LANs are kept
+            await Stat.deleteByLanId(lan.id);
+            client.lanStats.delete(lan.id);
 
             // interaction.update({ components: [], flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2] });
             // await interaction.user.send({ content: `✅ La LAN **${lan.name}** a été supprimée avec succès. Tous les salons associés ont été supprimés également.` });
